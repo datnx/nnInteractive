@@ -1668,6 +1668,7 @@ class nnInteractiveInferenceSession:
                 self.interactions,
                 channel_idx=interaction_channel,
                 intensity_scale=self.current_interaction_intensity,
+                before_write=lambda target_slices, current: self._record_interactions_region(target_slices[0], target_slices[1:], current=current),
             )
             if run_prediction:
                 return self._predict(edit_radius=edit_radius)
