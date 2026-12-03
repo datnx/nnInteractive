@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import ssl
 import threading
 import warnings
 from typing import List, Optional, Tuple, Union
@@ -166,6 +167,19 @@ class nnInteractiveRemoteInferenceSession:
         ``httpx.WriteTimeout``.
     pool_timeout:
         Seconds to wait for an httpx connection from the pool.
+    client_cert:
+        Optional client certificate for servers that require one, passed to httpx
+        as ``cert``, e.g. a ``(cert_file, key_file)`` pair.
+    ssl_context:
+        How to verify the server, passed to httpx as ``verify``: ``True`` for the
+        default CAs, or an ``ssl.SSLContext`` (which can also carry the client
+        certificate). If the caller passes neither ``client_cert`` nor an
+        ``ssl_context``, the context comes from the environment when
+        ``NN_INTERACTIVE_CA_CERT`` (the CA that signed the server's certificate) or
+        ``NN_INTERACTIVE_CLIENT_CERT`` / ``NN_INTERACTIVE_CLIENT_KEY`` (the client
+        certificate and its key) are set. That way, programs that create sessions
+        without TLS settings, such as the nnInteractive agent, can still reach a
+        server that checks client certificates.
 
     Undo availability is decided by the server at startup (``--no-undo``): when
     the server disables it, ``supports_undo`` reports ``False`` and ``undo()``
@@ -186,6 +200,16 @@ class nnInteractiveRemoteInferenceSession:
     ):
         if api_key is None:
             api_key = os.environ.get("NN_INTERACTIVE_API_KEY")
+
+        # No TLS settings from the caller: take them from the environment (see the
+        # class docstring). Callers that pass either one are never affected.
+        if client_cert is None and ssl_context is True:
+            ca_cert = os.environ.get("NN_INTERACTIVE_CA_CERT")
+            cert_file = os.environ.get("NN_INTERACTIVE_CLIENT_CERT")
+            if ca_cert or cert_file:
+                ssl_context = ssl.create_default_context(cafile=ca_cert)
+                if cert_file:
+                    ssl_context.load_cert_chain(cert_file, os.environ.get("NN_INTERACTIVE_CLIENT_KEY"))
 
         headers = {}
         if api_key:
